@@ -3,446 +3,130 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Điều Khiển Động Cơ ESP32 qua MQTT</title>
+    <title>Điều Khiển Động Cơ ESP32</title>
     <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
     <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            max-width: 900px;
-            margin: 0 auto;
-            padding: 20px;
+            font-family: Arial, sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            min-height: 100vh;
+            color: white; min-height: 100vh; padding: 20px;
         }
-        
         .container {
-            background: rgba(255,255,255,0.1);
-            padding: 30px;
-            border-radius: 20px;
-            backdrop-filter: blur(10px);
-            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            max-width: 500px; margin: 0 auto;
+            background: rgba(255,255,255,0.1); padding: 25px;
+            border-radius: 20px; backdrop-filter: blur(10px);
         }
-        
-        .header {
-            text-align: center;
-            margin-bottom: 30px;
+        .header { text-align: center; margin-bottom: 25px; }
+        .header h1 { font-size: 1.8em; margin-bottom: 10px; }
+        .button-grid {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 12px; margin: 20px 0;
         }
-        
-        .header h1 {
-            margin: 0;
-            font-size: 2.5em;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        .control-btn {
+            background: #4CAF50; border: none; color: white;
+            padding: 20px; font-size: 18px; border-radius: 12px;
+            cursor: pointer; font-weight: bold;
         }
-        
-        .control-panel {
-            background: rgba(255,255,255,0.15);
-            padding: 25px;
-            border-radius: 15px;
-            margin: 20px 0;
-            text-align: center;
+        .forward-btn { background: #2196F3; grid-column: 1 / 3; }
+        .backward-btn { background: #FF9800; }
+        .stop-btn { background: #f44336; }
+        .speed-control, .status-panel {
+            background: rgba(255,255,255,0.15); padding: 20px;
+            border-radius: 15px; margin: 20px 0;
         }
-        
-        .control-title {
-            font-size: 1.5em;
-            margin-bottom: 20px;
-            color: #fff;
-        }
-        
-        .command-buttons {
-            display: flex;
-            justify-content: center;
-            gap: 15px;
-            flex-wrap: wrap;
-        }
-        
-        button {
-            background: #4CAF50;
-            border: none;
-            color: white;
-            padding: 18px 35px;
-            font-size: 18px;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: all 0.3s;
-            min-width: 140px;
-            font-weight: bold;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-        }
-        
-        button:hover {
-            background: #45a049;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-        }
-        
-        button:active {
-            transform: translateY(0);
-        }
-        
-        .forward-btn {
-            background: #2196F3;
-        }
-        
-        .forward-btn:hover {
-            background: #1976D2;
-        }
-        
-        .backward-btn {
-            background: #FF9800;
-        }
-        
-        .backward-btn:hover {
-            background: #F57C00;
-        }
-        
-        .stop-btn {
-            background: #f44336;
-        }
-        
-        .stop-btn:hover {
-            background: #da190b;
-        }
-        
-        .status-panel {
-            background: rgba(255,255,255,0.15);
-            padding: 25px;
-            border-radius: 15px;
-            margin: 20px 0;
-            text-align: center;
-        }
-        
-        .status-display {
-            font-size: 1.4em;
-            font-weight: bold;
-            padding: 15px;
-            border-radius: 10px;
-            background: rgba(0,0,0,0.3);
-            min-height: 30px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s;
-        }
-        
-        .speed-control {
-            background: rgba(255,255,255,0.15);
-            padding: 25px;
-            border-radius: 15px;
-            margin: 20px 0;
-            text-align: center;
-        }
-        
-        .speed-slider {
-            width: 80%;
-            margin: 20px 0;
-            height: 15px;
-            border-radius: 10px;
-            background: rgba(255,255,255,0.2);
-            outline: none;
-        }
-        
-        .speed-value {
-            font-size: 1.3em;
-            font-weight: bold;
-            color: #4CAF50;
-        }
-        
+        .speed-slider { width: 100%; margin: 15px 0; }
         .connection-status {
-            padding: 18px;
-            border-radius: 10px;
-            margin: 20px 0;
-            text-align: center;
-            font-weight: bold;
-            font-size: 1.1em;
-            transition: all 0.3s;
+            padding: 15px; border-radius: 10px; margin: 15px 0;
+            text-align: center; font-weight: bold;
         }
-        
-        .connected {
-            background: #4CAF50;
-            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
-        }
-        
-        .disconnected {
-            background: #f44336;
-        }
-        
-        .connecting {
-            background: #ff9800;
-        }
-        
-        .log-panel {
-            background: rgba(0,0,0,0.3);
-            padding: 20px;
-            border-radius: 15px;
-            margin: 20px 0;
-        }
-        
-        .log {
-            height: 250px;
-            overflow-y: auto;
-            font-family: 'Courier New', monospace;
-            font-size: 13px;
-            background: rgba(0,0,0,0.5);
-            padding: 15px;
-            border-radius: 8px;
-        }
-        
-        .info-panel {
-            background: rgba(255,255,255,0.1);
-            padding: 20px;
-            border-radius: 15px;
-            margin: 20px 0;
-            text-align: center;
-            font-size: 0.9em;
-        }
-        
-        .motor-animation {
-            font-size: 3em;
-            text-align: center;
-            margin: 20px 0;
-            height: 60px;
-        }
+        .connected { background: #4CAF50; }
+        .disconnected { background: #f44336; }
+        .connecting { background: #ff9800; }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <h1>🚀 ĐIỀU KHIỂN ĐỘNG CƠ STEP ESP32</h1>
-            <p>Kết nối MQTT Cloud - Điều khiển từ xa</p>
+            <h1>🚀 Điều Khiển Động Cơ</h1>
+            <p>Điều khiển từ xa qua Internet</p>
         </div>
         
-        <div class="info-panel">
-            <strong>Thông tin kết nối:</strong><br>
-            Broker: ca2c2e488f0449c3b11aa6751469e7b2.s1.eu.hivemq.cloud:8884<br>
-            Username: finaliot | Topics: nhk/motor/*
+        <div class="connection-status connecting" id="connectionStatus">
+            🔄 Đang kết nối...
         </div>
         
-        <div class="connection-status disconnected" id="connectionStatus">
-            🔄 Đang kết nối đến MQTT Broker...
-        </div>
-        
-        <div class="motor-animation" id="motorAnimation">⏹️</div>
-        
-        <div class="control-panel">
-            <div class="control-title">🎮 ĐIỀU KHIỂN ĐỘNG CƠ</div>
-            <div class="command-buttons">
-                <button class="forward-btn" onclick="sendCommand('FORWARD')">▶️ TIẾN</button>
-                <button class="backward-btn" onclick="sendCommand('BACKWARD')">◀️ LÙI</button>
-                <button class="stop-btn" onclick="sendCommand('STOP')">⏹️ DỪNG</button>
-            </div>
+        <div class="button-grid">
+            <button class="control-btn forward-btn" onclick="sendCommand('FORWARD')">▶️ TIẾN</button>
+            <button class="control-btn backward-btn" onclick="sendCommand('BACKWARD')">◀️ LÙI</button>
+            <button class="control-btn stop-btn" onclick="sendCommand('STOP')">⏹️ DỪNG</button>
         </div>
         
         <div class="speed-control">
-            <div class="control-title">🎚️ ĐIỀU CHỈNH TỐC ĐỘ</div>
-            <input type="range" class="speed-slider" id="speedSlider" min="1" max="20" value="2" 
-                   oninput="updateSpeed(this.value)">
-            <div>Độ trễ bước: <span class="speed-value" id="speedValue">2</span> ms (Thấp hơn = Nhanh hơn)</div>
+            <h3>🎚️ TỐC ĐỘ</h3>
+            <input type="range" class="speed-slider" id="speedSlider" 
+                   min="1" max="20" value="2" oninput="updateSpeed(this.value)">
+            <div>Độ trễ: <span id="speedValue">2</span>ms (Thấp = Nhanh)</div>
         </div>
         
         <div class="status-panel">
-            <div class="control-title">📊 TRẠNG THÁI ĐỘNG CƠ</div>
-            <div class="status-display" id="motorStatus">Đang chờ kết nối...</div>
-        </div>
-        
-        <div class="log-panel">
-            <div class="control-title">📝 NHẬT KÝ MQTT</div>
-            <div class="log" id="mqttLog"></div>
+            <h3>📊 TRẠNG THÁI</h3>
+            <div id="motorStatus" style="font-size: 1.2em; margin-top: 10px;">
+                Đang chờ kết nối...
+            </div>
         </div>
     </div>
 
     <script>
-        // Cấu hình MQTT
         const MQTT_CONFIG = {
-            protocol: 'wss',
-            host: 'ca2c2e488f0449c3b11aa6751469e7b2.s1.eu.hivemq.cloud',
-            port: 8884,
-            clientId: 'web_client_' + Math.random().toString(36).substr(2, 9),
-            username: 'finaliot',
-            password: 'Abc@12345',  // PASSWORD ĐÚNG
-            topics: {
-                control: 'nhk/motor/control',
-                status: 'nhk/motor/status',
-                speed: 'nhk/motor/speed'
-            }
+            protocol: 'wss', host: 'ca2c2e488f0449c3b11aa6751469e7b2.s1.eu.hivemq.cloud', port: 8884,
+            clientId: 'web_' + Math.random().toString(36).substr(2, 9), username: 'finaliot', password: 'Abc@12345',
+            topics: { control: 'nhk/motor/control', status: 'nhk/motor/status', speed: 'nhk/motor/speed' }
         };
 
-        let mqttClient = null;
-        let isConnected = false;
+        let mqttClient = null, isConnected = false;
 
         function connectMQTT() {
-            updateConnectionStatus(false, '🔄 Đang kết nối đến MQTT Broker...');
-            
-            const connectionString = `${MQTT_CONFIG.protocol}://${MQTT_CONFIG.host}:${MQTT_CONFIG.port}/mqtt`;
-            logMessage(`🔗 Đang kết nối đến: ${MQTT_CONFIG.host}`);
-            logMessage(`👤 Username: ${MQTT_CONFIG.username}`);
+            updateConnectionStatus(false, '🔄 Đang kết nối...');
+            mqttClient = mqtt.connect(`wss://${MQTT_CONFIG.host}:${MQTT_CONFIG.port}/mqtt`, {
+                username: MQTT_CONFIG.username, password: MQTT_CONFIG.password,
+                clientId: MQTT_CONFIG.clientId, clean: true
+            });
 
-            const options = {
-                username: MQTT_CONFIG.username,
-                password: MQTT_CONFIG.password,
-                clientId: MQTT_CONFIG.clientId,
-                clean: true,
-                reconnectPeriod: 1000,
-                connectTimeout: 30000
-            };
+            mqttClient.on('connect', () => {
+                isConnected = true;
+                updateConnectionStatus(true, '✅ Đã kết nối HiveMQ Cloud');
+                mqttClient.subscribe(MQTT_CONFIG.topics.status);
+            });
 
-            try {
-                mqttClient = mqtt.connect(connectionString, options);
+            mqttClient.on('message', (topic, message) => {
+                document.getElementById('motorStatus').textContent = message.toString();
+            });
 
-                mqttClient.on('connect', function () {
-                    logMessage('✅ KẾT NỐI THÀNH CÔNG VỚI HIVEMQ CLOUD!');
-                    isConnected = true;
-                    updateConnectionStatus(true, '✅ Đã kết nối đến MQTT Broker');
-                    
-                    // Subscribe to status topic
-                    mqttClient.subscribe(MQTT_CONFIG.topics.status, function (err) {
-                        if (!err) {
-                            logMessage(`📡 Đã subscribe topic: ${MQTT_CONFIG.topics.status}`);
-                            // Yêu cầu trạng thái hiện tại
-                            sendCommand('STATUS_REQUEST');
-                        } else {
-                            logMessage(`❌ Lỗi subscribe: ${err}`);
-                        }
-                    });
-                });
-
-                mqttClient.on('message', function (topic, message) {
-                    const payload = message.toString();
-                    logMessage(`📨 TỪ ESP32: ${payload}`);
-                    
-                    if (topic === MQTT_CONFIG.topics.status) {
-                        updateMotorStatus(payload);
-                    }
-                });
-
-                mqttClient.on('error', function (error) {
-                    logMessage(`❌ Lỗi MQTT: ${error}`);
-                    updateConnectionStatus(false, '❌ Lỗi kết nối');
-                    isConnected = false;
-                });
-
-                mqttClient.on('close', function () {
-                    logMessage('🔌 Kết nối đã đóng');
-                    updateConnectionStatus(false, '🔌 Mất kết nối');
-                    isConnected = false;
-                });
-
-            } catch (error) {
-                logMessage(`❌ Lỗi kết nối: ${error}`);
-                updateConnectionStatus(false, '❌ Kết nối thất bại');
-                setTimeout(connectMQTT, 5000);
-            }
-        }
-
-        function updateMotorStatus(status) {
-            const statusElement = document.getElementById('motorStatus');
-            const animationElement = document.getElementById('motorAnimation');
-            
-            statusElement.textContent = status;
-            
-            // Cập nhật animation và màu sắc dựa trên trạng thái
-            if (status.includes('FORWARD')) {
-                statusElement.style.color = '#4CAF50';
-                statusElement.style.background = 'rgba(76, 175, 80, 0.2)';
-                animationElement.textContent = '🔄▶️';
-            } else if (status.includes('BACKWARD')) {
-                statusElement.style.color = '#2196F3';
-                statusElement.style.background = 'rgba(33, 150, 243, 0.2)';
-                animationElement.textContent = '🔄◀️';
-            } else if (status.includes('STOP')) {
-                statusElement.style.color = '#f44336';
-                statusElement.style.background = 'rgba(244, 67, 54, 0.2)';
-                animationElement.textContent = '⏹️';
-            } else if (status.includes('Connected')) {
-                statusElement.style.color = '#4CAF50';
-                statusElement.style.background = 'rgba(76, 175, 80, 0.2)';
-                animationElement.textContent = '✅';
-            } else {
-                statusElement.style.color = 'white';
-                statusElement.style.background = 'rgba(255,255,255,0.1)';
-                animationElement.textContent = '❓';
-            }
+            mqttClient.on('error', (error) => {
+                updateConnectionStatus(false, '❌ Lỗi kết nối');
+                isConnected = false;
+            });
         }
 
         function sendCommand(command) {
-            if (!isConnected || !mqttClient) {
-                logMessage(`❌ Chưa kết nối, không thể gửi: ${command}`);
-                updateConnectionStatus(false, '❌ Chưa kết nối');
-                return;
-            }
-            
-            try {
-                mqttClient.publish(MQTT_CONFIG.topics.control, command);
-                logMessage(`📤 ĐÃ GỬI LỆNH: ${command}`);
-                
-                // Hiển thị tạm thời trên UI
-                document.getElementById('motorStatus').textContent = `Đang gửi: ${command}`;
-                document.getElementById('motorStatus').style.color = '#ff9800';
-            } catch (error) {
-                logMessage(`❌ Gửi lệnh thất bại: ${error}`);
-            }
+            if (!isConnected) { alert('Chưa kết nối. Vui lòng chờ...'); return; }
+            mqttClient.publish(MQTT_CONFIG.topics.control, command);
+            document.getElementById('motorStatus').textContent = `Đang gửi: ${command}...`;
         }
 
         function updateSpeed(speed) {
             document.getElementById('speedValue').textContent = speed;
-            
-            if (!isConnected) {
-                logMessage('❌ Chưa kết nối, không thể đặt tốc độ');
-                return;
-            }
-            
-            try {
-                mqttClient.publish(MQTT_CONFIG.topics.speed, speed.toString());
-                logMessage(`🎚️ Đã đặt tốc độ: ${speed}ms`);
-            } catch (error) {
-                logMessage(`❌ Đặt tốc độ thất bại: ${error}`);
-            }
+            if (isConnected) mqttClient.publish(MQTT_CONFIG.topics.speed, speed.toString());
         }
 
         function updateConnectionStatus(connected, message) {
-            const statusElement = document.getElementById('connectionStatus');
-            statusElement.textContent = message;
-            
-            if (connected) {
-                statusElement.className = 'connection-status connected';
-            } else if (message.includes('Đang kết nối')) {
-                statusElement.className = 'connection-status connecting';
-            } else {
-                statusElement.className = 'connection-status disconnected';
-            }
+            const status = document.getElementById('connectionStatus');
+            status.textContent = message;
+            status.className = 'connection-status ' + (connected ? 'connected' : (message.includes('Đang kết nối') ? 'connecting' : 'disconnected'));
         }
 
-        function logMessage(message) {
-            const logElement = document.getElementById('mqttLog');
-            const timestamp = new Date().toLocaleTimeString();
-            const logEntry = `[${timestamp}] ${message}`;
-            
-            logElement.innerHTML += logEntry + '<br>';
-            logElement.scrollTop = logElement.scrollHeight;
-        }
-
-        // Ngắt kết nối khi đóng trang
-        window.addEventListener('beforeunload', function() {
-            if (mqttClient && isConnected) {
-                mqttClient.end();
-            }
-        });
-
-        // Khởi tạo khi trang load
-        window.onload = function() {
-            logMessage('🌐 Bắt đầu Giao diện Điều khiển Động cơ MQTT');
-            logMessage('📍 Broker: ' + MQTT_CONFIG.host + ':' + MQTT_CONFIG.port);
-            
-            setTimeout(connectMQTT, 1000);
-        };
-
-        // Tự động kết nối lại
-        setInterval(() => {
-            if (!isConnected) {
-                logMessage('🔄 Đang thử kết nối lại...');
-                connectMQTT();
-            }
-        }, 10000);
+        window.onload = connectMQTT;
     </script>
 </body>
 </html>
